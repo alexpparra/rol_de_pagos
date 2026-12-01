@@ -6,6 +6,10 @@ def leer_datos():
         datos = json.load(archivo)
     return datos
 
+def leer_iess():
+    with open("IESS.json", "r") as archivo:
+        iess = json.load(archivo)
+    return iess
 
 def guardar_datos(datos):
     with open("datos.json", "w") as archivo:
@@ -16,8 +20,7 @@ def main():
     print("Rol de Pagos")
 
     datos = leer_datos()
-
-    print("Datos actuales:", datos)
+    IESS = leer_iess()
 
     num_cedula = input("Porfavor ingrese el número de cédula del colaborador: ")
 
@@ -37,10 +40,10 @@ def main():
 
         dias_inj = input("Cuantos días injustificados tuvo este mes: ")
         if dias_inj != "":
-            dias_inj = int(dias_inj)
-            dias_ing = datos[num_cedula][fecha_de_pago]["dias_injustificados"] = dias_inj * salario_dias * 2
+            dias_injustificados = int(dias_inj)
+            dias_inj = datos[num_cedula][fecha_de_pago]["dias_injustificados"] = dias_injustificados * salario_dias * 2
         else:
-            dias_ing = datos[num_cedula][fecha_de_pago]["dias_injustificados"] = 0
+            dias_inj = datos[num_cedula][fecha_de_pago]["dias_injustificados"] = 0
 
         #calculo del salario total, descontando los dias injustificados
         salario_t = datos[num_cedula]["perfil_de_ingreso"]["salario"] - datos[num_cedula][fecha_de_pago]["dias_injustificados"]
@@ -79,17 +82,18 @@ def main():
             fondo_reserva = datos[num_cedula][fecha_de_pago]["fondo_de_reserva"] = fondo_reserva
 
         #calculo del aporte personal del IESS
-        aporte_personal_iess = (salario_t + horas_extra + horas_suple + horas_noct + comisiones) * 0.0945
+        aporte_personal_iess = (salario_t + horas_extra + horas_suple + horas_noct + comisiones) * IESS["base_imponible_empleado"]
         aporte_personal_iess = datos[num_cedula][fecha_de_pago]["aporte_personal_iess"] = aporte_personal_iess
 
         #calculo del aporte patronal del IESS
-        aporte_patronal_iess = (salario_t + horas_extra + horas_suple + horas_noct + comisiones) * 0.1115
+        aporte_patronal_iess = (salario_t + horas_extra + horas_suple + horas_noct + comisiones) * IESS["base_imponible_empleador"]
         aporte_patronal_iess = datos[num_cedula][fecha_de_pago]["aporte_patronal_iess"] = aporte_patronal_iess
 
         #prestamo quirografario
-        if "prestamo_quirografario" in datos[num_cedula][fecha_de_pago]:
-            monto = datos[num_cedula][fecha_de_pago]["prestamo_quirografario"]["monto"]
-            plazo = datos[num_cedula][fecha_de_pago]["prestamo_quirografario"]["plazo"]
+        ultima_clave = list(datos[num_cedula].keys())[-1]
+        if ultima_clave != "perfil_de_ingreso" and "prestamo_quirografario" in datos[num_cedula][ultima_clave]:
+            monto = datos[num_cedula][ultima_clave]["prestamo_quirografario"]["monto"]
+            plazo = datos[num_cedula][ultima_clave]["prestamo_quirografario"]["plazo"]
             if monto != 0 and plazo != 0:
                 abono_prestamo_quirografario = monto / plazo
                 print(abono_prestamo_quirografario)
@@ -108,8 +112,105 @@ def main():
                 datos[num_cedula][fecha_de_pago]["prestamo_quirografario"]["monto"] = monto
                 plazo = int(input("A que plazo (meses): "))
                 datos[num_cedula][fecha_de_pago]["prestamo_quirografario"]["plazo"] = plazo
+            else:
+                datos[num_cedula][fecha_de_pago]["prestamo_quirografario"] = {}
+                datos[num_cedula][fecha_de_pago]["prestamo_quirografario"]["monto"] = 0
+                datos[num_cedula][fecha_de_pago]["prestamo_quirografario"]["plazo"] = 0
 
             abono_prestamo_quirografario = 0
+
+        #anticipo de sueldo
+        ultima_clave = list(datos[num_cedula].keys())[-1]
+        if ultima_clave != "perfil_de_ingreso" and "anticipo_de_sueldo" in datos[num_cedula][ultima_clave]:
+            monto = datos[num_cedula][ultima_clave]["anticipo_de_sueldo"]["monto"]
+            plazo = datos[num_cedula][ultima_clave]["anticipo_de_sueldo"]["plazo"]
+            if monto != 0 and plazo != 0:
+                abono_anticipo_sueldo = monto / plazo
+                print(abono_anticipo_sueldo)
+                monto = monto - abono_anticipo_sueldo
+                datos[num_cedula][fecha_de_pago]["anticipo_de_sueldo"]["monto"] = monto
+                plazo = plazo - 1
+                datos[num_cedula][fecha_de_pago]["anticipo_de_sueldo"]["plazo"] = plazo
+            else:
+                abono_anticipo_sueldo = 0
+
+        else:
+            anticipo_sueldo = input("Pidio un anticipo (S / N): ").lower()
+            if anticipo_sueldo == "s":
+                datos[num_cedula][fecha_de_pago]["anticipo_de_sueldo"] = {}
+                monto = float(input("Cuánto: $"))
+                datos[num_cedula][fecha_de_pago]["anticipo_de_sueldo"]["monto"] = monto
+                plazo = int(input("A que plazo (meses): "))
+                datos[num_cedula][fecha_de_pago]["anticipo_de_sueldo"]["plazo"] = plazo
+            else:
+                datos[num_cedula][fecha_de_pago]["anticipo_de_sueldo"] = {}
+                datos[num_cedula][fecha_de_pago]["anticipo_de_sueldo"]["monto"] = 0
+                datos[num_cedula][fecha_de_pago]["anticipo_de_sueldo"]["plazo"] = 0
+
+            abono_anticipo_sueldo = 0
+
+        #prestamo de empresa
+        ultima_clave = list(datos[num_cedula].keys())[-1]
+        if ultima_clave != "perfil_de_ingreso" and "prestamo_de_empresa" in datos[num_cedula][ultima_clave]:
+            monto = datos[num_cedula][ultima_clave]["prestamo_de_empresa"]["monto"]
+            plazo = datos[num_cedula][ultima_clave]["prestamo_de_empresa"]["plazo"]
+            if monto != 0 and plazo != 0:
+                abono_prestamo_de_empresa = monto / plazo
+                print(abono_prestamo_de_empresa)
+                monto = monto - abono_prestamo_de_empresa
+                datos[num_cedula][fecha_de_pago]["prestamo_de_empresa"]["monto"] = monto
+                plazo = plazo - 1
+                datos[num_cedula][fecha_de_pago]["prestamo_de_empresa"]["plazo"] = plazo
+            else:
+                abono_prestamo_de_empresa = 0
+
+        else:
+            prestamo_de_empresa = input("Pidio un prestamo a la empresa (S / N): ").lower()
+            if prestamo_de_empresa == "s":
+                datos[num_cedula][fecha_de_pago]["prestamo_de_empresa"] = {}
+                monto = float(input("Cuánto: $"))
+                datos[num_cedula][fecha_de_pago]["prestamo_de_empresa"]["monto"] = monto
+                plazo = int(input("A que plazo (meses): "))
+                datos[num_cedula][fecha_de_pago]["prestamo_de_empresa"]["plazo"] = plazo
+            else:
+                datos[num_cedula][fecha_de_pago]["prestamo_de_empresa"] = {}
+                datos[num_cedula][fecha_de_pago]["prestamo_de_empresa"]["monto"] = 0
+                datos[num_cedula][fecha_de_pago]["prestamo_de_empresa"]["plazo"] = 0
+
+            abono_prestamo_de_empresa = 0
+        
+        #calculo del liquido a pagar
+        pago_liquido = salario_t + fondo_reserva - aporte_personal_iess - abono_prestamo_quirografario - abono_anticipo_sueldo - abono_prestamo_de_empresa
+        datos[num_cedula][fecha_de_pago]["pago_liquido"] = pago_liquido
+
+        #calculo decimo xiii
+        decimo_tercero = salario_t / 12
+        datos[num_cedula][fecha_de_pago]["decimo_tercero"] = decimo_tercero
+
+        #calculo decimo xiv
+        if dias_inj == 0:
+            decimo_cuarto = IESS["salario_basico"] / 12
+            datos[num_cedula][fecha_de_pago]["decimo_cuarto"] = decimo_cuarto
+        else:
+            decimo_cuarto = (IESS["salario_basico"] / 360) * dias_injustificados * 2
+            datos[num_cedula][fecha_de_pago]["decimo_cuarto"] = decimo_cuarto
+
+        #calculo de las vacaciones
+        if antiguedad >= 5:
+            vacaciones = salario_t / (360 / (antiguedad - 4 + 15))
+            print(vacaciones)
+        elif antiguedad > 19:
+            vacaciones = salario_t / (360 / 30)
+            print(vacaciones)
+        else:
+            vacaciones = salario_t / (360 / 15)
+
+        datos[num_cedula][fecha_de_pago]["vacaciones"] = vacaciones
+
+        #calculo del total a pagar
+        pago_total = pago_liquido + decimo_tercero + decimo_cuarto + vacaciones
+        datos[num_cedula][fecha_de_pago]["total_a_pagar"] = pago_total
+        print(pago_total)
 
         guardar_datos(datos)
 
